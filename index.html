@@ -48,6 +48,7 @@ svg :focus{outline:none}svg g:focus-visible .hit{stroke:var(--ink);stroke-width:
 svg{display:block;width:100%;height:auto;margin:auto;user-select:none;-webkit-user-select:none}
 svg .it{cursor:grab;touch-action:none}svg .it:active{cursor:grabbing}
 .bar{display:flex;gap:8px;margin-top:10px;align-items:center}.bar p{flex:1;font-weight:700}
+#shape{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#shape button{padding:5px 0;font-size:14px;gap:2px;border-width:1.5px}#shape svg{width:26px;height:20px;fill:#fff;stroke:var(--ink);stroke-width:2.5}
 #scan{width:100%;min-height:52px;margin-top:10px;background:var(--hi);font-size:18px}#scan:hover{background:#fff}
 #cats{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}#cats button{border:0;border-bottom:3px solid transparent;padding:0;flex:none;font-weight:400}#cats button:hover{background:none;border-color:var(--ink)}#cats button[aria-pressed=true]{font-weight:700;border-color:var(--ink)}
 #sizes{display:flex;flex-wrap:wrap;gap:6px}#sizes button{font-size:14px;padding:0 10px;border-width:1.5px}#sizes button[aria-pressed=true]{background:var(--hi)}
@@ -79,7 +80,8 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 <div id="room">
 <label for="rent">月租（元）<input id="rent" type="number" inputmode="numeric" min="0" max="9999999" step="500"></label>
 <label for="ping">室內坪數<input id="ping" type="number" inputmode="decimal" min="1" max="200" step="0.5"></label>
-<label for="ratio">房間形狀<input id="ratio" type="range" min="0.6" max="2.4" step="0.05"></label>
+<label for="ratio">房間長寬<input id="ratio" type="range" min="0.6" max="2.4" step="0.05"></label>
+<div id="shape" role="group" aria-label="房間格局"></div>
 </div>
 <section id="plan" aria-label="房間平面圖">
 <div class="sheet"><svg id="svg" role="group" aria-label="平面圖，家具可拖動"></svg></div>
@@ -97,7 +99,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 <div class="three">
 <label for="iw">寬（公分）<input id="iw" type="number" inputmode="numeric" min="10" max="1000"></label>
 <label for="id">深（公分）<input id="id" type="number" inputmode="numeric" min="10" max="1000"></label>
-<label for="pr">買價（元）<input id="pr" type="number" inputmode="numeric" min="0" max="9999999"></label>
+<label for="pr" id="prl">買價（元）<input id="pr" type="number" inputmode="numeric" min="0" max="9999999"></label>
 </div>
 <div class="three"><button id="rot" type="button">轉向</button><button id="dup" type="button">複製</button><button id="del" type="button">丟掉</button></div>
 </div>
@@ -107,7 +109,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 </main>
 <nav id="strips" aria-label="每件家具的房租"></nav>
 <footer>
-<div><h2>怎麼算的</h2><p>佔地面積 ÷ 室內面積 × 月租。兩件家具疊在一起時，重疊的那塊地板由它們平分。</p></div>
+<div><h2>怎麼算的</h2><p>佔地面積 ÷ 室內面積 × 月租。房間不是方的也一樣，只看坪數。兩件家具疊在一起時，重疊的那塊地板由它們平分。</p></div>
 <div><h2>數字準嗎</h2><p>尺寸和買價是抓常見值估的，點選家具就能改成你家的。</p></div>
 <div><h2>誰看得到</h2><p>你填的內容只存在這台裝置的瀏覽器裡，相機畫面也不會上傳。</p><p>製作：<a href="https://github.com/whos-dwg">whos-dwg</a></p></div>
 </footer>
@@ -177,6 +179,7 @@ xmas:(w,d)=>{const k=(q,n)=>'M'+Array.from({length:n*2},(_,i)=>{const a=i*Math.P
 person:(w,d)=>[['b',O(w/2,d*.55,w*.49,d*.36)],['s',O(w/2,d*.5,w*.2,d*.38)]],
 pet:(w,d)=>[['b',`M${w*.42} ${d*.92}Q${w*.1} ${d*1.02} ${w*.06} ${d*.8}`],['b',O(w/2,d*.62,w*.36,d*.32)],['b',`M${w*.28} ${d*.2}L${w*.28} 0L${w*.46} ${d*.1}H${w*.54}L${w*.72} 0V${d*.2}Q${w*.7} ${d*.4} ${w*.5} ${d*.4}Q${w*.3} ${d*.4} ${w*.28} ${d*.2}z`],['s',`M${w*.36} ${d*.56}q${w*.14} ${d*.08} ${w*.28} 0M${w*.32} ${d*.7}q${w*.18} ${d*.08} ${w*.36} 0`]],
 bin:(w,d)=>[['b',R(0,0,w,d,3)],['s',R(w*.08,d*.12,w*.84,d*.76,3)],['l',`M${w/2} ${d*.12}v${d*.76}`]],
+void:()=>[],
 custom:(w,d)=>[['b',R(0,0,w,d)],['l',`M0 0L${w} ${d}M${w} 0L0 ${d}`]]
 };
 // 海報主圖：衣服椅的正面
@@ -190,6 +193,8 @@ const CAT=['椅子沙發','床','桌子','收納','家電','廚房衛浴','興�
 const K={
 clothes:['衣服椅',60,60,900,'上次有人坐它，是搬進來那天。','clothes',0],
 chair:['椅子',45,50,900,'它遲早會變成衣服椅。','chair',0],
+dchair:['餐椅',45,50,1200,'一套四張，常坐的只有一張。','chair',0],
+ochair:['辦公椅',60,60,3000,'會轉、會滑，就是不會幫你工作。','gaming',0],
 gaming:['電競椅',65,65,5000,'腰是你的，房租也是你的。','gaming',0],
 sofa:['沙發',180,85,12000,'你坐地上，背靠著它。','sofa',0],
 armchair:['單人沙發',85,85,6000,'說好用來看書，結果拿來放包包。','sofa',0],
@@ -201,12 +206,14 @@ bed:['雙人床',150,188,12000,'白天空著八小時，房租照算。','bed',1
 single:['單人床',90,188,7000,'翻身要先規劃路線。','bed',1],
 sofabed:['沙發床',190,95,12000,'買來給客人睡的，客人還沒來過。','sofa',1],
 crib:['嬰兒床',65,125,5000,'最小的房客，最晚睡。','bed',1],
+gtable:['桌子',120,60,2500,'還沒決定要當餐桌還是書桌，先付錢再說。','coffee',2],
 desk:['書桌',120,60,3000,'桌面大半租給了杯子和發票。','desk',2],
 table:['餐桌',120,75,4000,'你在電腦前吃飯，桌上放的是信。','table',2],
 coffee:['茶几',100,50,2500,'遙控器的家，但遙控器不在家。','coffee',2],
 side:['邊桌',45,45,1200,'放得下一杯水，和三天份的杯子。','coffee',2],
 night:['床頭櫃',45,40,1500,'抽屜裡有五條不知道是誰的充電線。','night',2],
 vanity:['梳妝台',80,40,3500,'保養品比你早睡。','vanity',2],
+gcab:['櫃子',80,40,2500,'裡面是什麼不重要，外面有佔地就要付。','drawers',3],
 wardrobe:['衣櫃',120,60,5000,'裡面住著一整排「說不定哪天會穿」。','wardrobe',3],
 shelf:['書櫃',80,30,2000,'買書和看書是兩種興趣。','shelf',3],
 drawers:['五斗櫃',80,45,3000,'第五格是什麼，已經沒人知道。','drawers',3],
@@ -215,6 +222,7 @@ tv:['電視櫃',150,40,3500,'裡面收著每一台舊手機的盒子。','tv',3]
 rackshelf:['層架',90,45,1500,'最上層的東西，等於捐給了灰塵。','rack',3],
 rack:['曬衣架',100,50,700,'收衣服的意思，是直接從上面拿來穿。','rack',3],
 box:['沒拆的紙箱',60,40,0,'搬來到現在都沒拆，它也沒催你。','box',3],
+sidebin:['籃子',35,35,300,'裝什麼都可以，所以什麼都有。','bin',3],
 bin:['收納箱',60,40,400,'把雜物裝起來，就不算亂。','bin',3],
 basket:['洗衣籃',45,35,300,'永遠是滿的，跟月底的你相反。','bin',3],
 suitcase:['行李箱',50,30,3000,'一年出門兩次，其他時間在家佔位子。','suitcase',3],
@@ -222,6 +230,7 @@ mirror:['立鏡',45,40,1200,'它付的房租，主要用來拍穿搭。','mirror
 fridge:['冰箱',60,65,12000,'裡面那罐過期的醬，也是房客。','fridge',4],
 washer:['洗衣機',60,60,10000,'一週上班兩次，全月收租。','washer',4],
 tvset:['電視',123,25,15000,'用來當滑手機的背景音。','screen',4],
+monitor:['電腦螢幕',55,22,5000,'上班看它，下班休息也看它。','screen',4],
 pc:['電腦主機',22,45,25000,'冬天兼任暖爐，不另外收費。','vent',4],
 ac:['冷氣',80,25,20000,'掛在牆上，一毛都不用付。全家最會租房子的就是它。','vent',4],
 fan:['電風扇',40,40,1200,'一年上班半年，剩下半年罩著塑膠袋。','fan',4],
@@ -232,12 +241,14 @@ robot:['掃地機器人',35,35,8000,'每天巡一遍你租的地，順便卡住�
 speaker:['喇叭',25,30,3000,'音量開到二，鄰居剛好可以接受。','speaker',4],
 printer:['印表機',45,35,3500,'只在你趕時間的時候卡紙。','bin',4],
 lamp:['立燈',35,35,1500,'氣氛很好，就是有點佔位子。','stool',4],
+cupboard:['餐櫃',90,45,5000,'最上層住著一套捨不得用的碗盤。','drawers',5],
 kitchen:['流理台',180,60,0,'泡麵的製造工廠。','kitchen',5],
 micro:['微波爐',48,38,2500,'剩最後三秒時，你一定會提早打開。','bin',5],
 oven:['烤箱',45,38,2500,'烤過一次蛋糕，後來都在烤吐司。','bin',5],
 dish:['洗碗機',60,60,20000,'它洗碗，你負責先把碗沖乾淨。','washer',5],
 toilet:['馬桶',40,70,0,'全家使用率最高的座位。','toilet',5],
 tub:['浴缸',150,75,0,'泡過兩次，其他時間泡的是拖把。','tub',5],
+bathcab:['浴櫃',60,45,3000,'囤了三瓶一樣的洗髮精。','drawers',5],
 sink:['洗手台',60,50,0,'牙刷一家的戶籍地。','sink',5],
 bath:['浴室',150,180,0,'帶手機進去的話，換算下來很划算。','bath',5],
 trash:['垃圾桶',30,30,300,'滿了之後還能再壓兩次。','stool',5],
@@ -259,7 +270,9 @@ cat:['貓跳台',60,50,2500,'貓睡在旁邊那個紙箱。','cat',7],
 litter:['貓砂盆',60,45,800,'房客裡唯一有專屬套房的。','litter',7],
 plant:['盆栽',50,50,600,'唯一還在長大的房客。','plant',7],
 stroller:['嬰兒車',55,90,6000,'出門十分鐘，收納十分鐘。','stroller',7],
-custom:['自訂家具',60,60,0,'房東不管它是什麼，佔地就要算錢。','custom',-1]
+custom:['自訂家具',60,60,0,'房東不管它是什麼，佔地就要算錢。','custom',-1],
+// 不算坪數的區塊：缺角、柱子。房間外框會自動放大，室內坪數維持不變
+void:['缺角',120,120,0,'這塊不是你租的，所以不用付錢。','void',-2]
 };
 // 常見大小：標籤、寬、深、估計買價、（選用）換成這個名稱
 const V={
@@ -282,7 +295,10 @@ dog:[['小型犬',30,45,0],['中型犬',45,70,0],['大型犬',55,100,0]],
 suitcase:[['登機箱',38,24,2000],['中型',50,30,3000],['大型',55,33,4500]],
 box:[['一箱',60,40,0],['一疊',60,80,0],['一整牆',180,40,0]]
 };
+V.gtable=V.desk;V.gcab=[['小',50,40,1500],['中',80,40,2500],['大',160,45,6000]];V.cupboard=[['窄',60,40,3000],['中',90,45,5000],['寬',160,45,9000]];
 V.single=V.bed;
+V.void=[['柱子',60,60,0,'柱子'],['小缺角',100,100,0,'缺角'],['大缺角',200,150,0,'缺角']];
+const isCut=i=>i.k==='void';
 // 掛在牆上，不佔地板
 const WALL={ac:1};
 const FLOOR='扣掉家具，這才是你真正在走動的部分。';
@@ -295,60 +311,112 @@ const sample=()=>({rent:15000,ping:8,ratio:1.4,sel:3,next:9,items:[mk(1,'bed',20
 let st=sample(),last='',hist=[],room,cost,drag=null,fs=24;
 
 const foot=i=>i.r%2?[i.d,i.w]:[i.w,i.d];
-const sel=()=>st.items.find(i=>i.id===st.sel);
+const sel=()=>st.items.find(i=>i.id===st.sel),star=()=>{const i=sel();return i&&!isCut(i)?i:null};
 const clamp=i=>{const[w,h]=foot(i);i.x=w>room.w?(room.w-w)/2:Math.min(room.w-w,Math.max(0,i.x));i.y=h>room.h?(room.h-h)/2:Math.min(room.h-h,Math.max(0,i.y))};
 // 座標壓縮後逐格分帳：同一塊地板被幾件家具壓著，就由幾件平分
+const rect=i=>{const[w,h]=foot(i);return[i.x,i.y,i.x+w,i.y+h]};
+const lines=(m,l,p,q)=>[...new Set([0,m,...l.flatMap(b=>[b[p],b[q]]).filter(v=>v>0&&v<m)])].sort((a,b)=>a-b);
+const inside=(b,x,y)=>b[0]<x&&b[2]>x&&b[1]<y&&b[3]>y;
+function union(l){
+  const X=[...new Set(l.flatMap(b=>[b[0],b[2]]))].sort((a,b)=>a-b),Y=[...new Set(l.flatMap(b=>[b[1],b[3]]))].sort((a,b)=>a-b);let a=0;
+  for(let i=1;i<X.length;i++)for(let j=1;j<Y.length;j++)if(l.some(b=>inside(b,(X[i]+X[i-1])/2,(Y[j]+Y[j-1])/2)))a+=(X[i]-X[i-1])*(Y[j]-Y[j-1]);
+  return a;
+}
 function calc(){
-  const a=st.ping*33057.85;room={w:Math.sqrt(a*st.ratio),h:Math.sqrt(a/st.ratio)};
+  const a=st.ping*33057.85,was=room,cuts=st.items.filter(isCut);
+  // 房間變大變小時，原本靠右、靠下的東西繼續貼著牆
+  const stick=was?st.items.filter(i=>i!==drag?.i).map(i=>{const b=rect(i);return[i,Math.abs(b[2]-was.w)<1,Math.abs(b[3]-was.h)<1]}).filter(q=>q[1]||q[2]):[];
+  let A=a+union(cuts.map(rect));
+  for(let n=0;n<30;n++){
+    room={w:Math.sqrt(A*st.ratio),h:Math.sqrt(A/st.ratio)};
+    for(const[i,x,y]of stick){const[w,h]=foot(i);if(x)i.x=room.w-w;if(y)i.y=room.h-h}
+    cuts.forEach(clamp);
+    const B=a+union(cuts.map(rect).map(b=>[Math.max(0,b[0]),Math.max(0,b[1]),Math.min(room.w,b[2]),Math.min(room.h,b[3])]));
+    if(Math.abs(B-A)<1)break;A=B;
+  }
   st.items.forEach(clamp);
-  const b=st.items.map(i=>{const[w,h]=foot(i);return[Math.max(0,i.x),Math.max(0,i.y),Math.min(room.w,i.x+w),Math.min(room.h,i.y+h)]});
-  const cut=(m,p,q)=>[...new Set([0,m,...b.flatMap(r=>[r[p],r[q]])])].sort((x,y)=>x-y);
-  const X=cut(room.w,0,2),Y=cut(room.h,1,3),own=b.map(()=>0);let used=0;
+  const b=st.items.map(rect),wall=st.items.map(i=>!!WALL[i.k]),no=st.items.map(isCut);
+  const X=lines(room.w,b,0,2),Y=lines(room.h,b,1,3),own=b.map(()=>0);let used=0,floor=0;
   for(let i=1;i<X.length;i++)for(let j=1;j<Y.length;j++){
-    const s=(X[i]-X[i-1])*(Y[j]-Y[j-1]),on=[];
-    b.forEach((r,k)=>{if(!WALL[st.items[k].k]&&r[0]<X[i]&&r[2]>X[i-1]&&r[1]<Y[j]&&r[3]>Y[j-1])on.push(k)});
+    const s=(X[i]-X[i-1])*(Y[j]-Y[j-1]),x=(X[i]+X[i-1])/2,y=(Y[j]+Y[j-1])/2,on=[];let out=false;
+    b.forEach((r,k)=>{if(!wall[k]&&inside(r,x,y)){if(no[k])out=true;else on.push(k)}});
+    if(out)continue;floor+=s;
     if(on.length){used+=s;on.forEach(k=>own[k]+=s/on.length)}
   }
-  cost=new Map(st.items.map((i,k)=>[i.id,own[k]/a*st.rent]));cost.set(0,(1-used/a)*st.rent);
+  floor=floor||1;
+  cost=new Map(st.items.map((i,k)=>[i.id,own[k]/floor*st.rent]));cost.set(0,(1-used/floor)*st.rent);
 }
-const order=()=>[...st.items].sort((a,b)=>b.w*b.d-a.w*a.d);
+// 家具壓到缺角或柱子時，往最近的空位推開
+function settle(){
+  const cuts=st.items.filter(isCut),bad=(i,x,y)=>{const[w,h]=foot(i);return cuts.some(c=>{const b=rect(c);return x+w>b[0]+.5&&x<b[2]-.5&&y+h>b[1]+.5&&y<b[3]-.5})};
+  if(cuts.length)for(const i of st.items){
+    if(isCut(i)||WALL[i.k]||!bad(i,i.x,i.y))continue;const[w,h]=foot(i);let best=1e9,q=null;const o=st.items.filter(k=>k!==i&&!isCut(k)&&!WALL[k.k]).map(rect);
+    const xs=[i.x,0,room.w-w],ys=[i.y,0,room.h-h];for(const b of[...cuts.map(rect),...o]){xs.push(b[0]-w,b[2]);ys.push(b[1]-h,b[3])}
+    for(const x of xs)for(const y of ys)if(x>=-.5&&y>=-.5&&x+w<=room.w+.5&&y+h<=room.h+.5&&!bad(i,x,y)){const z=Math.hypot(x-i.x,y-i.y)+(o.some(b=>x+w>b[0]+.5&&x<b[2]-.5&&y+h>b[1]+.5&&y<b[3]-.5)?1e5:0);if(z<best){best=z;q=[x,y]}}
+    if(q)[i.x,i.y]=q;
+  }
+}
+// 描出室內地板的輪廓，並找出最長的上緣開窗、最長的下緣開門
+function outline(){
+  const c=st.items.filter(isCut).map(rect).map(b=>[b[0]<1?0:b[0],b[1]<1?0:b[1],b[2]>room.w-1?room.w:b[2],b[3]>room.h-1?room.h:b[3]]);
+  const X=lines(room.w,c,0,2),Y=lines(room.h,c,1,3),F=(i,j)=>i>=0&&j>=0&&i<X.length-1&&j<Y.length-1&&!c.some(b=>inside(b,(X[i]+X[i+1])/2,(Y[j]+Y[j+1])/2)),E=new Map;
+  const add=(a,b,c,d)=>{const k=a+','+b;E.has(k)||E.set(k,[]);E.get(k).push([c,d])};
+  for(let i=0;i<X.length-1;i++)for(let j=0;j<Y.length-1;j++)if(F(i,j)){if(!F(i,j-1))add(i,j,i+1,j);if(!F(i+1,j))add(i+1,j,i+1,j+1);if(!F(i,j+1))add(i+1,j+1,i,j+1);if(!F(i-1,j))add(i,j+1,i,j)}
+  let path='',top=[0,0,0],low=[0,0,0];
+  for(const[k,l]of E)while(l.length){
+    let p=k.split(',').map(Number),v=[p];for(let n=0;n<4000;n++){const o=E.get(p.join());if(!o?.length)break;p=o.pop();v.push(p)}
+    v.pop();v=v.filter((q,n)=>{const a=v[(n+v.length-1)%v.length],b=v[(n+1)%v.length];return!(a[0]===q[0]&&q[0]===b[0]||a[1]===q[1]&&q[1]===b[1])});
+    v.forEach((q,n)=>{const b=v[(n+1)%v.length];if(q[1]===b[1]){const x1=X[q[0]],x2=X[b[0]],y=Y[q[1]];if(x2-x1>top[1]-top[0]+.5)top=[x1,x2,y];if(x1-x2>low[1]-low[0]+.5||x1-x2>low[1]-low[0]-.5&&y>low[2])low=[x2,x1,y]}});
+    path+='M'+v.map(q=>X[q[0]]+' '+Y[q[1]]).join('L')+'z';
+  }
+  const L=low[1]-low[0],d=Math.min(85,L*.45),dx=low[1]-d-Math.min(15,L*.05);
+  return{path,win:`M${top[0]+(top[1]-top[0])*.33} ${top[2]-6}h${(top[1]-top[0])*.34}`,gap:`M${dx} ${low[2]+6}h${d}`,door:`M${dx} ${low[2]}v${-d}a${d} ${d} 0 0 1 ${d} ${d}`};
+}
+// 缺角區塊的斜線
+const hatch=i=>{const[w,h]=foot(i);let p='';for(let t=18;t<w+h;t+=18){const a=Math.min(t,w),b=Math.min(t,h);p+=`M${i.x+a} ${i.y+t-a}L${i.x+t-b} ${i.y+b}`}return p};
+const order=()=>st.items.filter(i=>!isCut(i)).sort((a,b)=>b.w*b.d-a.w*a.d);
 const sym=i=>S[K[i.k][5]](i.w,i.d);
 // 標籤：放得下才寫名稱，金額一定寫
 const tag=(i,f)=>{const[w,h]=foot(i),two=i.n.length*f<=w*1.06&&h>=f*2.3;return{two,cx:w/2,ny:h/2-f*.32,my:h/2+(two?f*.95:f*.36)}};
 const COL={b:['#fff','#160f0e',2.6],s:['#e9e6e3','#160f0e',1.6],l:['none','#8d8583',1.6]},ON={b:'#ffd83d',s:'#fff0ae'};
 
 let D=24,M=52;const svg=$('svg');
-const doorW=()=>Math.min(85,room.w*.3);
-function plan(){
-  fs=14*(room.w+110)/(svg.clientWidth||600);D=Math.max(24,14+fs*.9);M=Math.max(52,D+fs*.9);
-  const W=room.w+2*M,H=room.h+2*M,d=doorW(),dx=room.w-d-15,win=room.w*.34,wx=room.w*.33;
+function frame(){
+  const W=room.w+2*M,H=room.h+2*M,o=outline(),cuts=st.items.filter(isCut);
   svg.setAttribute('viewBox',`${-M} ${-M} ${W} ${H}`);svg.style.maxWidth=`calc(68vh * ${(W/H).toFixed(3)})`;
   const t=(x,y,s,e='')=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs*.95}" fill="#160f0e" ${e}>${s}</text>`;
-  svg.innerHTML=`<rect id="floor" width="${room.w}" height="${room.h}" fill="${st.sel?'#fff':'#fff0ae'}"/>
-<path d="M-6 -6H${room.w+6}V${room.h+6}H-6z" fill="none" stroke="#160f0e" stroke-width="12"/>
-<path d="M${wx} -6h${win}" stroke="#fff" stroke-width="8"/><path d="M${wx} -6h${win}" stroke="#160f0e" stroke-width="1.6"/>
-<path d="M${dx} ${room.h+6}h${d}" stroke="#fff" stroke-width="13"/><path d="M${dx} ${room.h}v${-d}a${d} ${d} 0 0 1 ${d} ${d}" fill="none" stroke="#8d8583" stroke-width="2"/>
-<path d="M0 ${-D}H${room.w}M0 ${-D-8}v16M${room.w} ${-D-8}v16M${room.w+D} 0V${room.h}M${room.w+D-8} 0h16M${room.w+D-8} ${room.h}h16" stroke="#ee4638" stroke-width="2"/>`
-  +order().map(i=>{const[w,h]=foot(i),on=i.id===st.sel,g=tag(i,fs);
-    return`<g class="it" data-i="${i.id}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(i.n)}" transform="translate(${i.x} ${i.y})"><g transform="translate(${w/2} ${h/2}) rotate(${i.r*90}) translate(${-i.w/2} ${-i.d/2})">${sym(i).map(([c,p])=>`<path d="${p}" fill="${on&&ON[c]||COL[c][0]}" stroke="${COL[c][1]}" stroke-width="${COL[c][2]}"/>`).join('')}</g><rect class="hit" width="${w}" height="${h}" fill="transparent"/><g text-anchor="middle" font-size="${fs}" font-weight="700" fill="#160f0e" stroke="${on?'#ffe98c':'#fff'}" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${g.two?`<text x="${g.cx}" y="${g.ny}" font-weight="400">${esc(i.n)}</text>`:''}<text class="amt" x="${g.cx}" y="${g.my}">${nf(cost.get(i.id))}</text></g></g>`}).join('')
-  +`<g stroke="#fff" stroke-width="${fs*.5}" paint-order="stroke">${t(room.w/2,-D+fs*.32,nf(room.w)+' 公分')}${t(0,0,nf(room.h)+' 公分',`transform="translate(${room.w+D+fs*.32} ${room.h/2}) rotate(-90)"`)}</g>`;
+  return`${cuts.map(i=>`<path d="${hatch(i)}" stroke="#b5afac" stroke-width="1.6"/>`).join('')}
+<path d="${o.path}" fill="none" stroke="#160f0e" stroke-width="24" stroke-linejoin="miter"/><path id="floor" d="${o.path}" fill-rule="evenodd" fill="${st.sel?'#fff':'#fff0ae'}"/>
+<path d="${o.win}" stroke="#fff" stroke-width="8"/><path d="${o.win}" stroke="#160f0e" stroke-width="1.6"/>
+<path d="${o.gap}" stroke="#fff" stroke-width="13"/><path d="${o.door}" fill="none" stroke="#8d8583" stroke-width="2"/>
+<path d="M0 ${-D}H${room.w}M0 ${-D-8}v16M${room.w} ${-D-8}v16M${room.w+D} 0V${room.h}M${room.w+D-8} 0h16M${room.w+D-8} ${room.h}h16" stroke="#ee4638" stroke-width="2"/>
+<g stroke="#fff" stroke-width="${fs*.5}" paint-order="stroke">${t(room.w/2,-D+fs*.32,nf(room.w)+' 公分')}${t(0,0,nf(room.h)+' 公分',`transform="translate(${room.w+D+fs*.32} ${room.h/2}) rotate(-90)"`)}</g>`;
 }
-function words(){
-  const i=sel(),c=cost.get(i?i.id:0),y=c*12;let s=`一年 ${nf(y)} 元。`;
+function plan(){
+  fs=14*(room.w+110)/(svg.clientWidth||600);D=Math.max(24,14+fs*.9);M=Math.max(52,D+fs*.9);
+  const shell=(i,on,h,body)=>`<g class="it" data-i="${i.id}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(i.n)}" transform="translate(${i.x} ${i.y})">${body}</g>`;
+  svg.innerHTML=`<g id="base">${frame()}</g>`
+  +st.items.filter(isCut).map(i=>{const[w,h]=foot(i),on=i.id===st.sel;return shell(i,on,h,`<rect class="hit" width="${w}" height="${h}" fill="${on?'#ffd83daa':'transparent'}"${on?' stroke="#160f0e" stroke-width="2.5" stroke-dasharray="9 7"':''}/><text x="${w/2}" y="${h/2+fs*.3}" text-anchor="middle" font-size="${fs*.85}" fill="#160f0e" stroke="#fff" stroke-width="${fs*.3}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${w>fs*4.2&&h>fs*1.6?`${w}×${h}`:''}</text>`)}).join('')
+  +order().map(i=>{const[w,h]=foot(i),on=i.id===st.sel,g=tag(i,fs);
+    return shell(i,on,h,`<g transform="translate(${w/2} ${h/2}) rotate(${i.r*90}) translate(${-i.w/2} ${-i.d/2})">${sym(i).map(([c,p])=>`<path d="${p}" fill="${on&&ON[c]||COL[c][0]}" stroke="${COL[c][1]}" stroke-width="${COL[c][2]}"/>`).join('')}</g><rect class="hit" width="${w}" height="${h}" fill="transparent"/><g text-anchor="middle" font-size="${fs}" font-weight="700" fill="#160f0e" stroke="${on?'#ffe98c':'#fff'}" stroke-width="${fs*.28}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${g.two?`<text x="${g.cx}" y="${g.ny}" font-weight="400">${esc(i.n)}</text>`:''}<text class="amt" x="${g.cx}" y="${g.my}">${nf(cost.get(i.id))}</text></g>`)}).join('');
+}
+function words(i=sel()){
+  if(i&&isCut(i))return{n:i.n,c:0,s:`${foot(i).join('×')} 公分，不算在坪數裡。`,say:K.void[4],my:''};
+  const c=cost.get(i?i.id:0),y=c*12;let s=`一年 ${nf(y)} 元。`;
   if(i&&i.p>0&&c>=1){const m=Math.ceil(i.p/c);s+=m>36?`要住滿 ${nf(m/12)} 年，房租才會超過買價。`:`住滿 ${m} 個月，房租就超過買價。`}
   return{n:i?i.n||'這件家具':'空地',c,s,say:i?K[i.k][4]:FLOOR,my:i&&i.k==='me'&&i.n===K.me[0]?'我本人':`我的${i?i.n||'家具':'空地'}`};
 }
 function panel(){
   const i=sel(),w=words();
   $('who').textContent=`${w.n}每月付`;$('sum').innerHTML=`${nf(w.c)}<small>元</small>`;
-  $('say').textContent=w.say;$('year').textContent=w.s;$('fields').hidden=!i;
+  $('say').textContent=w.say;$('year').textContent=w.s;$('fields').hidden=!i;$('prl').hidden=!!i&&isCut(i);$('prl').parentNode.style.gridTemplateColumns=i&&isCut(i)?'1fr 1fr':'';
   const set=(e,v)=>{if(document.activeElement!==$(e))$(e).value=v};
   set('rent',st.rent);set('ping',st.ping);set('ratio',st.ratio);
   const z=i&&V[i.k];$('sizes').hidden=!z;$('sizes').innerHTML=(z||[]).map((v,n)=>`<button type="button" data-v="${n}" aria-pressed="${v[1]===i.w&&v[2]===i.d}">${v[0]}</button>`).join('');
   if(i){set('nm',i.n);set('iw',i.w);set('id',i.d);set('pr',i.p)}
   $('undo').disabled=!hist.length;
 }
-const rank=()=>[...st.items].sort((a,b)=>cost.get(b.id)-cost.get(a.id));
+const rank=()=>st.items.filter(i=>!isCut(i)).sort((a,b)=>cost.get(b.id)-cost.get(a.id));
 function strips(){
   const e=$('strips'),x=e.scrollLeft;
   e.innerHTML=[...rank(),{id:0,n:'空地'}].map(i=>`<button type="button" data-i="${i.id}" aria-pressed="${i.id===(sel()?st.sel:0)}"><span>${esc(i.n)}</span><b>${nf(cost.get(i.id))} 元</b></button>`).join('');
@@ -356,13 +424,14 @@ function strips(){
 }
 function draw(){
   const a=document.activeElement,f=a?.dataset?.i,box=a?.closest?.('#svg,#strips')?.id;
-  calc();plan();panel();strips();
+  calc();settle();calc();plan();panel();strips();
   if(f&&box)$(box).querySelector(`[data-i="${f}"]`)?.focus({preventScroll:true});
 }
 function commit(){const j=JSON.stringify(st);if(j===last)return;const bare=t=>t.replace(/"sel":\d+,/,'');if(last&&bare(j)!==bare(last)){hist.push(last);if(hist.length>80)hist.shift()}last=j;try{localStorage.setItem('chair-rent',j)}catch{}$('undo').disabled=!hist.length}
 const act=f=>{f();draw();commit()};
 // 讀回存檔前先檢查，壞資料一律換回範例
 function load(o){
+  room=null;
   if(!o||!Array.isArray(o.items))return sample();
   const items=o.items.filter(i=>i&&K[i.k]).slice(0,60).map((i,n)=>({id:n+1,old:i.id,k:i.k,n:String(i.n??'').slice(0,12),w:num(i.w,10,1000,60),d:num(i.d,10,1000,60),p:num(i.p,0,9999999,0),x:num(i.x,-5000,5000,0),y:num(i.y,-5000,5000,0),r:num(i.r,0,3,0)|0}));
   const s=items.find(i=>i.old===o.sel)?.id||0;items.forEach(i=>delete i.old);
@@ -380,11 +449,11 @@ svg.addEventListener('pointerdown',e=>{
   svg.setPointerCapture(e.pointerId);
 });
 svg.addEventListener('pointermove',e=>{
-  if(!drag)return;const{i,dx,dy,g}=drag,p=pt(e),[w,h]=foot(i),o=st.items.filter(k=>k!==i);
+  if(!drag)return;const{i,dx,dy}=drag,p=pt(e),[w,h]=foot(i),o=st.items.filter(k=>k!==i);
   i.x=snap(p.x-dx,w,[0,room.w,...o.flatMap(k=>[k.x,k.x+foot(k)[0]])]);
   i.y=snap(p.y-dy,h,[0,room.h,...o.flatMap(k=>[k.y,k.y+foot(k)[1]])]);
-  calc();g.setAttribute('transform',`translate(${i.x} ${i.y})`);
-  for(const n of svg.querySelectorAll('.it'))n.querySelector('.amt').textContent=nf(cost.get(+n.dataset.i));
+  calc();if(isCut(i))svg.querySelector('#base').innerHTML=frame();
+  for(const n of svg.querySelectorAll('.it')){const k=st.items.find(q=>q.id===+n.dataset.i),a=n.querySelector('.amt');n.setAttribute('transform',`translate(${k.x} ${k.y})`);if(a)a.textContent=nf(cost.get(k.id))}
   panel();
 });
 const drop=()=>{if(drag){drag=null;draw();commit()}};
@@ -416,9 +485,22 @@ function put(i){
   if(hit(i.x,i.y))find:for(let y=0;y<=room.h-h;y+=10)for(let x=0;x<=room.w-w;x+=10)if(!hit(x,y)){i.x=x;i.y=y;break find}
   st.items.push(i);st.sel=i.id;
 }
+// 格局：用幾塊缺角拼出形狀，每塊寫成佔外框的比例 [左右, 上下, 寬, 深]
+const SHAPE=[['方形',[],'M2 2H24V18H2z'],['L 形',[[1,0,.4,.45]],'M2 2H14V10H24V18H2z'],['凸形',[[0,0,.28,.4],[1,0,.28,.4]],'M8 2H18V9H24V18H2V9H8z'],['凹形',[[.5,0,.36,.4]],'M2 2H9V10H17V2H24V18H2z']];
+$('shape').innerHTML=SHAPE.map((v,n)=>`<button type="button" data-s="${n}"><svg viewBox="0 0 26 20" aria-hidden="true"><path d="${v[2]}"/></svg>${v[0]}</button>`).join('')+'<button type="button" data-s="add"><svg viewBox="0 0 26 20" aria-hidden="true"><path d="M2 2H24V18H2z"/><path d="M10 7h6v6h-6z" fill="#160f0e"/></svg>加缺角</button>';
+$('shape').addEventListener('click',e=>{const n=e.target.closest('button')?.dataset.s;if(!n)return;
+  act(()=>{
+    if(n==='add'){if(st.items.length>59)return;const i=mk(st.next++,'void',0,0),cuts=st.items.filter(isCut).map(rect),at=[[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>[a*(room.w-i.w),b*(room.h-i.d)]).find(([x,y])=>!cuts.some(c=>x<c[2]&&x+i.w>c[0]&&y<c[3]&&y+i.d>c[1]))||[(room.w-i.w)/2,(room.h-i.d)/2];
+      [i.x,i.y]=at;st.items.push(i);st.sel=i.id;return}
+    const c=SHAPE[n][1],a=st.ping*33057.85/(1-c.reduce((t,q)=>t+q[2]*q[3],0)),w=Math.sqrt(a*st.ratio),h=Math.sqrt(a/st.ratio);
+    st.items=st.items.filter(i=>!isCut(i)).slice(0,58);room=null;let one=0;
+    for(const[x,y,p,q]of c){const i=mk(st.next++,'void',0,0);i.w=Math.round(w*p);i.d=Math.round(h*q);i.x=x*(w-i.w);i.y=y*(h-i.d);if(x===1)i.x=1e4;st.items.push(i);one=one||i.id}
+    st.sel=one||(star()?st.sel:0);
+  });
+  $('msg').textContent=st.items.some(isCut)?'拖斜線區塊可以改形狀':'加一件家具'});
 let cat=0;
 const shelfUI=()=>{$('cats').innerHTML=CAT.map((c,i)=>`<button type="button" data-c="${i}" aria-pressed="${i===cat}">${c}</button>`).join('');$('add').scrollLeft=0;
-  $('add').innerHTML=Object.entries(K).filter(([,v])=>v[6]===cat||v[6]<0).map(([k,v])=>`<button type="button" data-k="${k}">${k==='custom'?'自訂':v[0]}</button>`).join('')};
+  $('add').innerHTML=Object.entries(K).filter(([,v])=>v[6]===cat||v[6]===-1).map(([k,v])=>`<button type="button" data-k="${k}">${k==='custom'?'自訂':v[0]}</button>`).join('')};
 shelfUI();
 $('cats').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){const x=$('cats').scrollLeft;cat=+c;shelfUI();$('cats').scrollLeft=x;$('cats').children[cat].focus()}});
 // 換大小：名稱沒改過才一起換
@@ -428,33 +510,32 @@ $('add').addEventListener('click',e=>{const k=e.target.dataset.k;if(k&&st.items.
 $('rot').onclick=()=>act(turn);$('del').onclick=()=>act(toss);
 $('dup').onclick=()=>{if(st.items.length<60)act(()=>put({...sel(),id:st.next++}))};
 function undo(){if(hist.length){last=hist.pop();st=load(JSON.parse(last));draw();try{localStorage.setItem('chair-rent',last)}catch{}}}
-$('undo').onclick=undo;$('reset').onclick=()=>act(()=>st=sample());
+$('undo').onclick=undo;$('reset').onclick=()=>act(()=>{room=null;st=sample()});
 
 // ── 海報 1080×1350 ──
 let blob=null,url='',text='';
 const SE='"Noto Serif TC","Songti TC","PMingLiU",serif',SA='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 async function poster(){
-  const w=words(),full=$('full').checked,all=st.items.map(i=>i.n).join('')+w.n+w.say+'我的家本人每月房租元坪月租公分製圖空地其他件，。0123456789,.'+CREDIT;
+  const w=words(star()),full=$('full').checked,all=st.items.map(i=>i.n).join('')+w.n+w.say+'我的家本人每月房租元坪月租公分製圖空地其他件，。0123456789,.'+CREDIT;
   await Promise.race([Promise.all([document.fonts.load(`900 90px "Noto Serif TC"`,all),document.fonts.load(`400 30px "Noto Sans TC"`,all),document.fonts.load(`700 30px "Noto Sans TC"`,all)]).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
   const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d'),ink='#160f0e';
   const txt=(s,X,Y,f,al='left',col=ink)=>{x.font=f;x.textAlign=al;x.fillStyle=col;x.fillText(s,X,Y)};
   const fit=(s,max,size,wt,fam)=>{do x.font=`${wt} ${size}px ${fam}`;while(x.measureText(s).width>max&&(size-=2)>16);return x.font};
   x.fillStyle='#cfcfca';x.fillRect(0,0,1080,1350);x.fillStyle='#ee4638';x.fillRect(0,0,1080,1150);
-  const h=w.my;txt(h,60,132,fit(h,sel()?620:960,88,900,SE));
+  const h=w.my;txt(h,60,132,fit(h,star()?620:960,88,900,SE));
   const amt=nf(w.c);x.font=fit(amt,520,205,900,SE);const aw=x.measureText(amt).width;
   txt('每月房租',60,206,`900 46px ${SE}`);txt(amt,54,378,x.font=fit(amt,520,205,900,SE));txt('元',54+aw+22,378,`900 84px ${SE}`);
   txt(w.say,60,456,fit(w.say,960,34,400,SA));
   // 主角放大，畫在右上角
-  const big=sel(),pile=big?.k==='clothes';if(big){const[a,b]=pile?[300,330]:foot(big),z=Math.min(300/a,330/b);x.save();x.translate(865,235);x.scale(z,z);if(pile)x.translate(-150,-165);else{x.rotate(big.r*Math.PI/2);x.translate(-big.w/2,-big.d/2)}x.lineJoin='round';for(const[t,p]of pile?PILE:sym(big)){const q=new Path2D(p);if(COL[t][0]!=='none'){x.fillStyle=ON[t];x.fill(q)}x.strokeStyle=ink;x.lineWidth=(t==='b'?6:3.5)/z;x.stroke(q)}x.restore()}
+  const big=star(),pile=big?.k==='clothes';if(big){const[a,b]=pile?[300,330]:foot(big),z=Math.min(300/a,330/b);x.save();x.translate(865,235);x.scale(z,z);if(pile)x.translate(-150,-165);else{x.rotate(big.r*Math.PI/2);x.translate(-big.w/2,-big.d/2)}x.lineJoin='round';for(const[t,p]of pile?PILE:sym(big)){const q=new Path2D(p);if(COL[t][0]!=='none'){x.fillStyle=ON[t];x.fill(q)}x.strokeStyle=ink;x.lineWidth=(t==='b'?6:3.5)/z;x.stroke(q)}x.restore()}
   // 圖紙
   const sx=50,sy=486,sw=980,sh=636;x.fillStyle='#fff';x.fillRect(sx,sy,sw,sh);
   const top=full?64:34,bot=66,k=Math.min((sw-(full?150:80))/room.w,(sh-top-bot)/room.h),ox=sx+(sw-room.w*k)/2,oy=sy+top+(sh-top-bot-room.h*k)/2;
   x.save();x.translate(ox,oy);x.scale(k,k);x.lineJoin='round';
   const line=(p,s,l,f)=>{const q=new Path2D(p);if(f){x.fillStyle=f;x.fill(q)}if(s){x.strokeStyle=s;x.lineWidth=l;x.stroke(q)}};
-  const d=doorW(),dx=room.w-d-15,win=`M${room.w*.33} -6h${room.w*.34}`;
-  if(!sel())line(R(0,0,room.w,room.h),'',0,'#fff0ae');
-  line(R(-6,-6,room.w+12,room.h+12),ink,12);line(win,'#fff',8);line(win,ink,1.6);
-  line(`M${dx} ${room.h+6}h${d}`,'#fff',13);line(`M${dx} ${room.h}v${-d}a${d} ${d} 0 0 1 ${d} ${d}`,'#8d8583',2);
+  const o=outline();x.lineJoin='miter';for(const i of st.items.filter(isCut))line(hatch(i),'#b5afac',1.6);
+  line(o.path,ink,24);{x.fillStyle=star()?'#fff':'#fff0ae';x.fill(new Path2D(o.path),'evenodd')}x.lineJoin='round';
+  line(o.win,'#fff',8);line(o.win,ink,1.6);line(o.gap,'#fff',13);line(o.door,'#8d8583',2);
   const f=23/k;
   for(const i of order()){
     const[a,b]=foot(i),on=i.id===st.sel,g=tag(i,f);x.save();x.translate(i.x,i.y);
@@ -474,14 +555,14 @@ async function poster(){
   if(r.length>cap){const s=r.find(i=>i.id===st.sel);L=r.slice(0,cap-1);if(s&&!L.includes(s))L[L.length-1]=s;const z=r.filter(i=>!L.includes(i));L.push({id:-1,n:`其他 ${z.length} 件`,c:z.reduce((a,b)=>a+b.c,0)})}
   L=[...L,fl];const n=L.length,cw=1080/n;
   L.forEach((i,j)=>{
-    const on=i.id===(sel()?st.sel:0);x.save();x.translate(j*cw+cw/2,1150);if(on){x.translate(0,4);x.rotate(.05)}
+    const on=i.id===(star()?st.sel:0);x.save();x.translate(j*cw+cw/2,1150);if(on){x.translate(0,4);x.rotate(.05)}
     x.fillStyle=on?'#ffd83d':'#ee4638';x.fillRect(-cw/2+1.5,on?0:-1,cw-3,190);
     x.rotate(Math.PI/2);const a=`${nf(i.c)} 元`,F=Math.min(30,cw*.3);txt(i.n,16,-F*.28,fit(i.n,162,F,400,SA));txt(a,16,F*1.02,fit(a,162,F,700,SA));x.restore()});
   x.setLineDash([10,7]);line('M0 1150H1080',ink,2.5);x.setLineDash([]);
   return new Promise(z=>c.toBlob(z,'image/png'));
 }
 const file=()=>new File([blob],'chair-rent.png',{type:'image/png'});
-async function make(){const b=await poster(),w=words();if(b)await present(b,`${w.my}每月要付 ${nf(w.c)} 元房租，${w.s}`,true)}
+async function make(){const b=await poster(),w=words(star());if(b)await present(b,`${w.my}每月要付 ${nf(w.c)} 元房租，${w.s}`,true)}
 async function present(b,t,isPoster){blob=b;text=t;$('full').parentNode.hidden=!isPoster;$('copy').textContent='複製文案';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);$('pic').src=url;await $('pic').decode().catch(()=>{});
   try{$('share').hidden=!!self.claude?.use||!navigator.canShare?.({files:[file()]})}catch{$('share').hidden=true}}
 $('go').onclick=async()=>{$('go').disabled=true;$('go').textContent='正在排版…';try{await make();$('dlg').showModal()}finally{$('go').disabled=false;$('go').textContent='做成海報圖片'}};
@@ -500,8 +581,8 @@ $('scan').onclick=async()=>{
     m.open({K,V,WALL,nf,CREDIT,rent:st.rent,ping:st.ping,
       room:(a,b)=>act(()=>{st.rent=num(a,0,9999999,st.rent);st.ping=num(b,1,200,st.ping)}),
       show:async(b,t)=>{await present(b,t,false);$('dlg').showModal()},
-      done:list=>{const o=sample().items,fresh=o.length===st.items.length&&o.every((a,n)=>{const b=st.items[n];return['k','n','w','d','r'].every(q=>a[q]===b[q])&&Math.hypot(a.x-b.x,a.y-b.y)<3});
-        act(()=>{if(fresh)st.items=[];for(const o of list.slice(0,60-st.items.length))put({id:st.next++,k:o.k,n:o.n,w:o.w,d:o.d,p:o.p,x:0,y:0,r:0})});
+      done:list=>{const o=sample().items,now=st.items.filter(i=>!isCut(i)),cuts=st.items.filter(isCut),fresh=o.length===now.length&&o.every((a,n)=>{const b=now[n];return['k','n','w','d','r'].every(q=>a[q]===b[q])&&(cuts.length||Math.hypot(a.x-b.x,a.y-b.y)<3)});
+        act(()=>{if(fresh)st.items=cuts;for(const o of list.slice(0,60-st.items.length))put({id:st.next++,k:o.k,n:o.n,w:o.w,d:o.d,p:o.p,x:0,y:0,r:0})});
         say(`加入 ${list.length} 件，拖到對的位置吧`)}});
   }catch{say(location.protocol==='file:'?'掃描要放上網站才能用':'掃描載入失敗，請再試一次')}
 };

@@ -1,12 +1,12 @@
 // 相機掃描：認出家具，貼上房租牌，收進清單後帶回平面圖。
 // 模型只回答「這是什麼」，大小一律用 index.html 裡的常見尺寸，點價格牌可以改。
 
-// Objects365 類別編號 → 可能是哪些家具，第一個是預設
-const KIND={1:['roomie','me'],3:['chair','clothes','gaming','armchair','stool'],7:['lamp'],10:['desk','vanity','table','coffee'],13:['wardrobe','shelf','drawers','shoe','tv','rackshelf','kitchen'],21:['bin','box'],25:['bench'],26:['plant','xmas'],38:['tvset'],42:['speaker'],45:['trash'],47:['bike','spin'],48:['stool','side'],51:['sofa','lsofa','armchair','sofabed','bag'],53:['basket','bin'],60:['guitar'],61:['rug','yoga'],71:['toy'],76:['bed','sofabed','crib'],80:['mirror'],82:['sink','kitchen'],84:['ac'],93:['dog'],99:['table','desk','coffee'],111:['fan'],121:['suitcase'],122:['night','side','drawers'],131:['stroller'],134:['fridge'],135:['oven','dish'],140:['kitty'],143:['piano'],150:['kitchen'],154:['toilet'],160:['pc'],164:['micro'],168:['coffee','side'],169:['side','night'],176:['heater'],192:['tub'],221:['washer','dish'],223:['printer'],311:['dish'],323:['bell'],332:['tread'],349:['bell']};
+import{KIND,AID,ROOMS,roomScore,roomOf,nameFor}from'./names.js';
 const INK='#160f0e',RED='#ee4638',HI='#ffd83d',FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',SERIF='"Noto Serif TC","Songti TC","PMingLiU",serif';
 const CSS=`#scanner{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;background:#0d0a0a;color:${INK};color-scheme:light;font:16px/1.5 ${FONT}}
 #scanner .view{flex:1;position:relative;min-height:0}#scanner canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 #scanner .stat{position:absolute;left:12px;top:12px;margin:0;padding:4px 10px;background:${INK};color:#fff;font-size:14px;max-width:calc(100% - 90px)}
+#scanner .room{position:absolute;left:12px;top:50px;min-height:40px;max-width:230px;padding:0 8px;border:2px solid ${INK};border-radius:0;background:#fff;color:${INK};font:700 16px ${FONT}}
 #scanner .x{position:absolute;right:12px;top:12px;background:#fff}
 #scanner .bar2{background:${RED};padding:12px 16px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px}
 #scanner .sum{display:flex;align-items:baseline;gap:10px;justify-content:space-between}#scanner .sum b{font:900 30px/1.1 ${SERIF};white-space:nowrap}
@@ -27,7 +27,7 @@ function boot(){
   worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
   worker.onmessage=e=>{if(e.data.t==='ready')ready=true;if(e.data.t==='error')failed=e.data.m;onmsg(e.data)};
   worker.onerror=e=>{failed=e.message||'worker';onmsg({t:'error',m:failed})};
-  worker.postMessage({t:'init',classes:Object.keys(KIND).map(Number)});
+  worker.postMessage({t:'init',classes:Object.keys(KIND).map(Number),extra:AID});
 }
 const wipe=()=>{worker?.terminate();worker=null;ready=false};
 
@@ -36,7 +36,7 @@ export function open(api){
   if(document.getElementById('scanner'))return;
   if(!document.getElementById('scan-css')){const s=document.createElement('style');s.id='scan-css';s.textContent=CSS;document.head.append(s)}
   const el=document.createElement('div');el.id='scanner';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','掃描家具');
-  el.innerHTML=`<div class="view"><canvas></canvas><p class="stat" role="status" hidden></p><button class="x" type="button" data-a="close">關閉</button>
+  el.innerHTML=`<div class="view"><canvas></canvas><p class="stat" role="status" hidden></p><select class="room" id="scanroom" aria-label="這裡是什麼空間" hidden></select><button class="x" type="button" data-a="close">關閉</button>
 <div class="card pick" hidden></div>
 <form class="card intro"><h2>繞家裡走一圈，看誰在白住</h2>
 <p>鏡頭認出家具後，會貼上它每月該付的房租。</p>
@@ -48,10 +48,12 @@ export function open(api){
 <div class="bar2" hidden><div class="sum"><span></span><b></b></div><div class="got"></div><div class="acts"><button type="button" data-a="photo" class="swap" hidden>換照片</button><button type="button" data-a="snap">拍照</button><button class="main" type="button" data-a="take">收租</button><button type="button" data-a="done">完成</button></div></div>`;
   const past=document.activeElement;document.body.append(el);document.body.style.overflow='hidden';
   const $=q=>el.querySelector(q),cv=$('canvas'),cx=cv.getContext('2d'),file=$('input[type=file]'),stat=$('.stat');
-  let src=null,still=false,stream=null,alive=true,raf=0,tracks=[],got=[],next=1,shift={x:0,y:0},flying=null,job=0,box={x:0,y:0,w:1,h:1},picked=null,seen=false,timer=0,dirty=true;
+  let src=null,still=false,stream=null,alive=true,raf=0,tracks=[],got=[],next=1,shift={x:0,y:0},flying=null,job=0,box={x:0,y:0,w:1,h:1},picked=null,seen=false,timer=0,dirty=true,base={},room=null,fixed='';
+  const sel=$('.room');sel.innerHTML=`<option value="">判斷空間中</option>${Object.entries(ROOMS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}`;
+  sel.onchange=()=>{fixed=sel.value;rename();tally()};
   const cost=o=>WALL[o.k]?0:o.w*o.d/1e4/(ping*3.305785)*rent;
   const kinds=c=>KIND[c].flatMap(k=>V[k]?V[k].map(v=>({k,n:v[4]||K[k][0],size:v[0],w:v[1],d:v[2],p:v[3]})):[{k,n:K[k][0],size:'',w:K[k][1],d:K[k][2],p:K[k][3]}]);
-  const first=c=>{const k=KIND[c][0];return kinds(c).find(o=>o.k===k&&o.w===K[k][1]&&o.d===K[k][2])||kinds(c)[0]};
+  const first=(c,k=KIND[c][0])=>{return kinds(c).find(o=>o.k===k&&o.w===K[k][1]&&o.d===K[k][2])||kinds(c)[0]};
   const tell=t=>{stat.hidden=!t;if(stat.textContent!==t)stat.textContent=t};
   const size=()=>[src.videoWidth||src.width,src.videoHeight||src.height];
 
@@ -75,19 +77,26 @@ export function open(api){
     }
     prev=g;
   }
+  let clues=[];
+  function vote(t,all,w=1){const[a,b]=size(),k=nameFor(t,all,base,fixed,a/b);t.v[k]=(t.v[k]||0)+w;const n=Object.entries(t.v).sort((x,y)=>y[1]-x[1])[0][0];if(!t.set&&!t.got&&n!==t.o.k)t.o=first(t.c,n)}
+  function rename(){for(const t of tracks){t.v={};vote(t,clues)}}
   function found(m){
     if(!flying||m.id!==flying.id)return;
     const dx=shift.x-flying.x,dy=shift.y-flying.y;flying=null;seen=true;
-    const list=m.res.filter(b=>b.w*b.h>(still?.002:.006)&&!(b.w*b.h>.9&&b.s<.6)).map(b=>({...b,x:b.x+dx,y:b.y+dy})),used=new Set;
+    const move=b=>({...b,x:b.x+dx,y:b.y+dy}),all=[...m.res,...m.more].map(move),now=roomScore(all);clues=all;
+    for(const k in now)base[k]=still||!(k in base)?now[k]:base[k]*.7+now[k]*.3;
+    room=roomOf(base);sel.options[0].textContent=room?`自動：${ROOMS[room]}`:'自動：還看不出來';
+    const list=m.res.filter(b=>b.w*b.h>(still?.002:.006)&&!(b.w*b.h>.9&&b.s<.6)).map(move),used=new Set;
     for(const t of tracks){
       let hit=null,top=.2;for(const b of list){if(used.has(b)||KIND[b.c][0]!==KIND[t.c][0]&&!KIND[t.c].includes(KIND[b.c][0]))continue;
         const w=Math.min(t.x+t.w,b.x+b.w)-Math.max(t.x,b.x),h=Math.min(t.y+t.h,b.y+b.h)-Math.max(t.y,b.y),o=w>0&&h>0?w*h/(t.w*t.h+b.w*b.h-w*h):0;if(o>top){top=o;hit=b}}
       if(!hit&&t.got){let near=.22;for(const b of list){if(used.has(b)||b.c!==t.c)continue;const q=Math.hypot(t.x+t.w/2-b.x-b.w/2,t.y+t.h/2-b.y-b.h/2);if(q<near){near=q;hit=b}}}
       const mx=t.x+t.w/2,my=t.y+t.h/2,away=t.got&&(mx<.04||mx>.96||my<.04||my>.96);
-      if(hit){used.add(hit);t.miss=0;t.s=hit.s;for(const k of['x','y','w','h'])t[k]+=(hit[k]-t[k])*.7}else t.miss=away?3:t.miss+1;
+      if(hit){used.add(hit);t.miss=0;t.s=hit.s;for(const k of['x','y','w','h'])t[k]+=(hit[k]-t[k])*.7;for(const k in t.v)t.v[k]*=.8;vote(t,all)}else t.miss=away?3:t.miss+1;
     }
     tracks=tracks.filter(t=>t.miss<(t.got?9:3)||t===picked);
-    for(const b of list)if(!used.has(b)&&b.s>=(still?.45:.5))tracks.push({id:next++,c:b.c,s:b.s,x:b.x,y:b.y,w:b.w,h:b.h,miss:0,o:first(b.c),got:null});
+    for(const b of list)if(!used.has(b)&&b.s>=(still?.45:.5))tracks.push({id:next++,c:b.c,s:b.s,x:b.x,y:b.y,w:b.w,h:b.h,miss:0,o:first(b.c),got:null,v:{},set:false});
+    for(const t of tracks)if(!Object.keys(t.v).length)vote(t,all);
     if(!still)timer=setTimeout(ask,60);
     tally();
   }
@@ -102,7 +111,7 @@ export function open(api){
     const u=Math.max(1,Math.min(W/390,H/560)),f=Math.min(16*u,W/20),taken=[];
     // 牌子不出照片邊界，也不壓到上方的文字和關閉鈕
     const x0=Math.max(0,box.x)+6,y0=Math.max(0,box.y)+6,x1=Math.min(W,box.x+box.w)-6,y1=Math.min(H,box.y+box.h)-6;
-    if(!shot){const v=cv.getBoundingClientRect(),q=W/v.width;for(const e of[$('.x'),stat])if(!e.hidden){const r=e.getBoundingClientRect();taken.push({x:(r.left-v.left)*q,y:(r.top-v.top)*q,w:r.width*q,h:r.height*q})}}
+    if(!shot){const v=cv.getBoundingClientRect(),q=W/v.width;for(const e of[$('.x'),stat,sel])if(!e.hidden){const r=e.getBoundingClientRect();taken.push({x:(r.left-v.left)*q,y:(r.top-v.top)*q,w:r.width*q,h:r.height*q})}}
     // 先畫完所有框線，再畫牌子，字才不會被蓋到
     const shown=visible(x.canvas);
     for(const pass of[0,1])for(const t of shown){
@@ -143,7 +152,7 @@ export function open(api){
     picked=t;dirty=true;const p=$('.pick');p.hidden=!t;if(!t)return;
     p.innerHTML=`<h2></h2><p></p><div class="opts k" role="group" aria-label="種類"></div><div class="opts v" role="group" aria-label="大小"></div><div class="two"><button type="button" data-a="skip">不是這個</button><button class="go2" type="button" data-a="one"></button></div>`;
     const list=kinds(t.c),show=()=>{p.querySelector('h2').textContent=`${t.o.n}，每月 ${nf(cost(t.o))} 元`;p.querySelector('p').textContent=`${K[t.o.k][4]}（以 ${t.o.w}×${t.o.d} 公分計算）`;p.querySelector('[data-a=one]').textContent=t.got?'改好了':'收租';
-      const put=(q,l,lab,on)=>{const e=p.querySelector(q);e.hidden=l.length<2;e.replaceChildren(...l.map(o=>{const b=document.createElement('button');b.type='button';b.textContent=lab(o);b.setAttribute('aria-pressed',on(o));b.onclick=()=>{t.o=o;if(t.got)Object.assign(t.got,o);show();tally()};return b}))};
+      const put=(q,l,lab,on)=>{const e=p.querySelector(q);e.hidden=l.length<2;e.replaceChildren(...l.map(o=>{const b=document.createElement('button');b.type='button';b.textContent=lab(o);b.setAttribute('aria-pressed',on(o));b.onclick=()=>{t.o=o;t.set=true;if(t.got)Object.assign(t.got,o);show();tally()};return b}))};
       put('.k',KIND[t.c].map(k=>list.find(o=>o.k===k&&o.w===K[k][1]&&o.d===K[k][2])||list.find(o=>o.k===k)),o=>K[o.k][0],o=>o.k===t.o.k);
       put('.v',list.filter(o=>o.k===t.o.k),o=>o.size,o=>o.w===t.o.w&&o.d===t.o.d)};
     show();
@@ -164,7 +173,7 @@ export function open(api){
 
   // ── 開始 ──
   function begin(){
-    $('.intro').hidden=true;$('.bar2').hidden=false;$('.acts').classList.toggle('still',still);$('.swap').hidden=!still;$('[data-a=snap]').textContent=still?'存圖':'拍照';boot();fit();tell(ready?'正在認家具…':'下載辨識程式…');tally();
+    $('.intro').hidden=true;$('.bar2').hidden=false;$('.acts').classList.toggle('still',still);$('.swap').hidden=!still;sel.hidden=false;base={};$('[data-a=snap]').textContent=still?'存圖':'拍照';boot();fit();tell(ready?'正在認家具…':'下載辨識程式…');tally();
     document.fonts?.load(`900 20px "Noto Serif TC"`,'每月元房租這件要付0123456789,').catch(()=>{});
     if(!raf)loop();if(ready)ask();
   }
