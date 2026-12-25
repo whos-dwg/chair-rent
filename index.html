@@ -109,7 +109,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 </main>
 <nav id="strips" aria-label="每件家具的房租"></nav>
 <footer>
-<div><h2>怎麼算的</h2><p>佔地面積 ÷ 室內面積 × 月租。房間不是方的也一樣，只看坪數。兩件家具疊在一起時，重疊的那塊地板由它們平分。</p></div>
+<div><h2>怎麼算的</h2><p>佔地面積 ÷ 室內面積 × 月租。房間不是方的也一樣，只看坪數。兩件家具疊在一起時，重疊的那塊地板由它們平分。冷氣和吊櫃掛在牆上，不算錢。</p></div>
 <div><h2>數字準嗎</h2><p>尺寸和買價是抓常見值估的，點選家具就能改成你家的。</p></div>
 <div><h2>誰看得到</h2><p>你填的內容只存在這台裝置的瀏覽器裡，相機畫面也不會上傳。</p><p>製作：<a href="https://github.com/whos-dwg">whos-dwg</a></p></div>
 </footer>
@@ -241,6 +241,7 @@ robot:['掃地機器人',35,35,8000,'每天巡一遍你租的地，順便卡住�
 speaker:['喇叭',25,30,3000,'音量開到二，鄰居剛好可以接受。','speaker',4],
 printer:['印表機',45,35,3500,'只在你趕時間的時候卡紙。','bin',4],
 lamp:['立燈',35,35,1500,'氣氛很好，就是有點佔位子。','stool',4],
+wallcab:['吊櫃',80,35,4000,'腳沒踩到地板，一毛都收不到。','drawers',5],
 cupboard:['餐櫃',90,45,5000,'最上層住著一套捨不得用的碗盤。','drawers',5],
 kitchen:['流理台',180,60,0,'泡麵的製造工廠。','kitchen',5],
 micro:['微波爐',48,38,2500,'剩最後三秒時，你一定會提早打開。','bin',5],
@@ -300,7 +301,7 @@ V.single=V.bed;
 V.void=[['柱子',60,60,0,'柱子'],['小缺角',100,100,0,'缺角'],['大缺角',200,150,0,'缺角']];
 const isCut=i=>i.k==='void';
 // 掛在牆上，不佔地板
-const WALL={ac:1};
+const WALL={ac:1,wallcab:1};
 const FLOOR='扣掉家具，這才是你真正在走動的部分。';
 
 const $=i=>document.getElementById(i),nf=n=>Math.round(n).toLocaleString('en-US');

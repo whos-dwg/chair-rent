@@ -100,8 +100,9 @@ export function open(api){
     if(!still)timer=setTimeout(ask,60);
     tally();
   }
+  const rank=t=>(t.got?9:0)+t.s*Math.sqrt(t.w*t.h)*(WALL[t.o.k]?.5:1);
   // 畫面太擠時只留最明顯的幾件；已收的一定顯示
-  const visible=(c=cv)=>tracks.filter(t=>{if(t.miss>2&&t!==picked)return false;const x=t.x+t.w/2,y=t.y+t.h/2,[w,h]=size(),l=-box.x/box.w,u=-box.y/box.h,W=c.width/box.w,H=c.height/box.h;return x>l&&x<l+W&&y>u&&y<u+H}).sort((a,b)=>(b.got?9:0)+b.s*Math.sqrt(b.w*b.h)-(a.got?9:0)-a.s*Math.sqrt(a.w*a.h)).slice(0,still?12:7);
+  const visible=(c=cv)=>tracks.filter(t=>{if(t.miss>2&&t!==picked)return false;const x=t.x+t.w/2,y=t.y+t.h/2,[w,h]=size(),l=-box.x/box.w,u=-box.y/box.h,W=c.width/box.w,H=c.height/box.h;return x>l&&x<l+W&&y>u&&y<u+H}).sort((a,b)=>rank(b)-rank(a)).slice(0,still?12:7);
 
   // ── 畫面 ──
   function paint(x=cx){
@@ -151,7 +152,7 @@ export function open(api){
   function choose(t){
     picked=t;dirty=true;const p=$('.pick');p.hidden=!t;if(!t)return;
     p.innerHTML=`<h2></h2><p></p><div class="opts k" role="group" aria-label="種類"></div><div class="opts v" role="group" aria-label="大小"></div><div class="two"><button type="button" data-a="skip">不是這個</button><button class="go2" type="button" data-a="one"></button></div>`;
-    const list=kinds(t.c),show=()=>{p.querySelector('h2').textContent=`${t.o.n}，每月 ${nf(cost(t.o))} 元`;p.querySelector('p').textContent=`${K[t.o.k][4]}（以 ${t.o.w}×${t.o.d} 公分計算）`;p.querySelector('[data-a=one]').textContent=t.got?'改好了':'收租';
+    const list=kinds(t.c),show=()=>{p.querySelector('h2').textContent=`${t.o.n}，每月 ${nf(cost(t.o))} 元`;p.querySelector('p').textContent=`${K[t.o.k][4]}${WALL[t.o.k]?'（沒佔到地板，不算錢）':`（以 ${t.o.w}×${t.o.d} 公分計算）`}`;p.querySelector('[data-a=one]').textContent=t.got?'改好了':'收租';
       const put=(q,l,lab,on)=>{const e=p.querySelector(q);e.hidden=l.length<2;e.replaceChildren(...l.map(o=>{const b=document.createElement('button');b.type='button';b.textContent=lab(o);b.setAttribute('aria-pressed',on(o));b.onclick=()=>{t.o=o;t.set=true;if(t.got)Object.assign(t.got,o);show();tally()};return b}))};
       put('.k',KIND[t.c].map(k=>list.find(o=>o.k===k&&o.w===K[k][1]&&o.d===K[k][2])||list.find(o=>o.k===k)),o=>K[o.k][0],o=>o.k===t.o.k);
       put('.v',list.filter(o=>o.k===t.o.k),o=>o.size,o=>o.w===t.o.w&&o.d===t.o.d)};
