@@ -64,7 +64,7 @@ footer{max-width:1240px;margin:auto;padding:28px max(16px,3vw) 48px;display:grid
 footer h2{font:900 20px/1.3 var(--serif);margin:0 0 4px}footer a{color:inherit;font-weight:700}
 dialog{border:0;padding:16px;background:var(--sheet);color:var(--ink);color-scheme:light;width:min(94vw,460px);max-height:96dvh;overflow:auto}
 dialog::backdrop{background:#000b}
-dialog img{display:block;max-width:100%;max-height:62dvh;margin:0 auto 10px}
+dialog img,dialog video{display:block;max-width:100%;max-height:62dvh;margin:0 auto 10px}
 dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}dialog .row>*{flex:1 1 120px}
 dialog label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px}
 dialog input{width:22px;height:22px;accent-color:var(--ink)}
@@ -115,6 +115,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 </footer>
 <dialog id="dlg" aria-label="海報圖片">
 <img id="pic" alt="招租海報：每件家具的每月房租">
+<video id="vid" controls playsinline loop muted hidden></video>
 <p id="hint">長按圖片，或按右鍵，就能儲存。</p>
 <label for="full"><input id="full" type="checkbox" checked>顯示月租、坪數和房間尺寸</label>
 <div class="row"><button id="save" type="button" hidden>下載圖片</button><button id="share" type="button" hidden>分享</button><button id="copy" type="button">複製文案</button><button id="shut" type="button">關閉</button></div>
@@ -122,7 +123,7 @@ dialog input{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 // ── 作者署名，會印在海報右下角 ──
-const CREDIT='whos-dwg';
+const CREDIT='whos-dwg',LINK='whos-dwg.github.io/chair-rent';
 
 // ── 平面符號：b 本體、s 淺色填滿、l 細線；座標單位為公分 ──
 const R=(x,y,w,h,r=0)=>r?`M${x+r} ${y}h${w-2*r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${2*r-w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2*r-h}a${r} ${r} 0 0 1 ${r} ${-r}z`:`M${x} ${y}h${w}v${h}h${-w}z`;
@@ -562,24 +563,29 @@ async function poster(){
   x.setLineDash([10,7]);line('M0 1150H1080',ink,2.5);x.setLineDash([]);
   return new Promise(z=>c.toBlob(z,'image/png'));
 }
-const file=()=>new File([blob],'chair-rent.png',{type:'image/png'});
+const fname=()=>'chair-rent.'+({'image/png':'png','image/jpeg':'jpg','video/mp4':'mp4'}[blob.type]||'webm');
+const file=()=>new File([blob],fname(),{type:blob.type});
 async function make(){const b=await poster(),w=words(star());if(b)await present(b,`${w.my}每月要付 ${nf(w.c)} 元房租，${w.s}`,true)}
-async function present(b,t,isPoster){blob=b;text=t;$('full').parentNode.hidden=!isPoster;$('copy').textContent='複製文案';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);$('pic').src=url;await $('pic').decode().catch(()=>{});
+async function present(b,t,isPoster){blob=b;text=t;$('full').parentNode.hidden=!isPoster;$('copy').textContent='複製文案';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
+  const film=b.type.startsWith('video');$('pic').hidden=film;$('vid').hidden=!film;$('save').textContent=film?'下載影片':'下載圖片';
+  $('hint').textContent=film?(b.type.includes('mp4')?'影片沒有聲音，發文時再配樂。iPhone 請按「分享」，再選「儲存影片」。':'這個瀏覽器只能錄成 WebM，IG 可能不收。改用 Safari 或新版 Chrome 可以錄成 MP4。'):'長按圖片，或按右鍵，就能儲存。';
+  if(film){$('vid').src=url;$('vid').play().catch(()=>{})}else{$('vid').removeAttribute('src');$('vid').load();$('pic').src=url;await $('pic').decode().catch(()=>{})}
   try{$('share').hidden=!!self.claude?.use||!navigator.canShare?.({files:[file()]})}catch{$('share').hidden=true}}
 $('go').onclick=async()=>{$('go').disabled=true;$('go').textContent='正在排版…';try{await make();$('dlg').showModal()}finally{$('go').disabled=false;$('go').textContent='做成海報圖片'}};
 $('full').onchange=make;$('shut').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',()=>$('vid').pause());
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 $('copy').onclick=async()=>{const t=text;try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch{$('hint').textContent=t}};
 $('share').onclick=()=>navigator.share({files:[file()]}).catch(()=>{});
 // 一般網站直接下載；放在 claude.ai 時改走平台提供的儲存功能
-if(self.claude?.use)self.claude.use('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('save').onclick=()=>d.save({filename:'chair-rent.png',data:blob}).catch(()=>{$('hint').textContent='沒有存成功，請長按圖片或按右鍵儲存。'})}).catch(()=>{});
-else{$('save').hidden=false;$('save').onclick=()=>{const a=document.createElement('a');a.href=url;a.download='chair-rent.png';document.body.append(a);a.click();a.remove()}}
+if(self.claude?.use)self.claude.use('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('save').onclick=()=>d.save({filename:fname(),data:blob}).catch(()=>{$('hint').textContent='沒有存成功，請長按圖片或按右鍵儲存。'})}).catch(()=>{});
+else{$('save').hidden=false;$('save').onclick=()=>{const a=document.createElement('a');a.href=url;a.download=fname();document.body.append(a);a.click();a.remove()}}
 
 // ── 相機掃描：按下才載入，不拖慢一般使用 ──
 $('scan').onclick=async()=>{
   const say=t=>$('msg').textContent=t;
   try{const m=await import('./scan/scan.js');
-    m.open({K,V,WALL,nf,CREDIT,rent:st.rent,ping:st.ping,
+    m.open({K,V,WALL,nf,CREDIT,LINK,rent:st.rent,ping:st.ping,
       room:(a,b)=>act(()=>{st.rent=num(a,0,9999999,st.rent);st.ping=num(b,1,200,st.ping)}),
       show:async(b,t)=>{await present(b,t,false);$('dlg').showModal()},
       done:list=>{const o=sample().items,now=st.items.filter(i=>!isCut(i)),cuts=st.items.filter(isCut),fresh=o.length===now.length&&o.every((a,n)=>{const b=now[n];return['k','n','w','d','r'].every(q=>a[q]===b[q])&&(cuts.length||Math.hypot(a.x-b.x,a.y-b.y)<3)});
