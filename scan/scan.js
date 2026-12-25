@@ -43,7 +43,7 @@ export function open(api){
 <div class="two"><label for="srent">月租（元）<input id="srent" type="number" inputmode="numeric" min="0" max="9999999" value="${+rent}"></label><label for="sping">室內坪數<input id="sping" type="number" inputmode="decimal" min="1" max="200" step="0.5" value="${+ping}"></label></div>
 <button class="go2" type="submit">打開相機</button><button type="button" data-a="photo">改用一張照片</button><input type="file" accept="image/*" hidden>
 <p class="err" role="alert"></p>
-<p>金額用常見尺寸估算，相機量不出實際大小，點價格牌可以改。第一次要下載約 26 MB。影像只在這台裝置上辨識，不會上傳。</p>
+<p>金額用常見尺寸估算，相機量不出實際大小，點價格牌可以改。第一次要下載約 11 MB。影像只在這台裝置上辨識，不會上傳。</p>
 <button type="button" data-a="close">先不要</button></form></div>
 <div class="bar2" hidden><div class="sum"><span></span><b></b></div><div class="got"></div><div class="acts"><button type="button" data-a="photo" class="swap" hidden>換照片</button><button type="button" data-a="snap">拍照</button><button class="main" type="button" data-a="take">收租</button><button type="button" data-a="done">完成</button></div></div>`;
   const past=document.activeElement;document.body.append(el);document.body.style.overflow='hidden';
