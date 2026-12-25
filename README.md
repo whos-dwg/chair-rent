@@ -1,0 +1,15 @@
+# 椅子房租計算機
+
+你的椅子每月付多少房租？
+
+**[打開來玩](https://whos-dwg.github.io/chair-rent/)**
+
+![海報範例](poster-sample.png)
+
+填月租和坪數，家具會按佔地面積分攤房租。可以在平面圖上拖家具，也可以用手機相機掃一圈，看每件東西該付多少，再存成圖片分享。
+
+- 相機只認得出家具種類，量不出大小，金額用常見尺寸估算，點價格牌可以改。
+- 相機畫面和填寫的內容只在你的裝置上處理，不會上傳。
+- 沒有後端，也不用安裝或編譯。在本機試掃描功能時，需要用本機伺服器開啟。
+
+家具辨識使用 [D-FINE](https://github.com/Peterande/D-FINE)（Apache-2.0）和 [ONNX Runtime Web](https://github.com/microsoft/onnxruntime)（MIT），授權全文在 [scan/NOTICE.txt](scan/NOTICE.txt)。
