@@ -565,12 +565,22 @@ async function poster(){
 }
 const fname=()=>'chair-rent.'+({'image/png':'png','image/jpeg':'jpg','video/mp4':'mp4'}[blob.type]||'webm');
 const file=()=>new File([blob],fname(),{type:blob.type});
+// 網頁不能直接寫進相簿。iPhone 的下載只會進「檔案」，要走系統分享選單才存得進相簿
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,DROID=/Android/.test(navigator.userAgent);
+const canSend=()=>{try{return!self.claude?.use&&!!navigator.canShare?.({files:[file()]})}catch{return false}};
+function where(film){
+  if(film&&!blob.type.includes('mp4'))return'這個瀏覽器只能錄成 WebM，IG 可能不收。改用 Safari 或新版 Chrome 可以錄成 MP4。';
+  const mute=film?'影片沒有聲音，發文時再配樂。':'';
+  if(IOS&&canSend())return`按「存到相簿」，再選「${film?'儲存影片':'儲存影像'}」。${mute}`;
+  if(IOS&&film)return'這個瀏覽器存不進相簿，影片會下載到「檔案」。用 Safari 開這個網站再錄，就能存進相簿。';
+  if(DROID&&film)return`影片會存到「下載」資料夾，在相簿裡找「Download」就看得到。${mute}`;
+  return film?mute:'長按圖片，或按右鍵，就能儲存。'}
 async function make(){const b=await poster(),w=words(star());if(b)await present(b,`${w.my}每月要付 ${nf(w.c)} 元房租，${w.s}`,true)}
 async function present(b,t,isPoster){blob=b;text=t;$('full').parentNode.hidden=!isPoster;$('copy').textContent='複製文案';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
-  const film=b.type.startsWith('video');$('pic').hidden=film;$('vid').hidden=!film;$('save').textContent=film?'下載影片':'下載圖片';
-  $('hint').textContent=film?(b.type.includes('mp4')?'影片沒有聲音，發文時再配樂。iPhone 請按「分享」，再選「儲存影片」。':'這個瀏覽器只能錄成 WebM，IG 可能不收。改用 Safari 或新版 Chrome 可以錄成 MP4。'):'長按圖片，或按右鍵，就能儲存。';
+  const film=b.type.startsWith('video');$('pic').hidden=film;$('vid').hidden=!film;const send=canSend(),album=IOS&&send;$('save').textContent=album?'存到相簿':film?'下載影片':'下載圖片';
+  $('hint').textContent=where(film);
   if(film){$('vid').src=url;$('vid').play().catch(()=>{})}else{$('vid').removeAttribute('src');$('vid').load();$('pic').src=url;await $('pic').decode().catch(()=>{})}
-  try{$('share').hidden=!!self.claude?.use||!navigator.canShare?.({files:[file()]})}catch{$('share').hidden=true}}
+  $('share').hidden=!send||album}
 $('go').onclick=async()=>{$('go').disabled=true;$('go').textContent='正在排版…';try{await make();$('dlg').showModal()}finally{$('go').disabled=false;$('go').textContent='做成海報圖片'}};
 $('full').onchange=make;$('shut').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('close',()=>$('vid').pause());
@@ -579,7 +589,8 @@ $('copy').onclick=async()=>{const t=text;try{await navigator.clipboard.writeText
 $('share').onclick=()=>navigator.share({files:[file()]}).catch(()=>{});
 // 一般網站直接下載；放在 claude.ai 時改走平台提供的儲存功能
 if(self.claude?.use)self.claude.use('downloads').then(d=>{if(!d)return;$('save').hidden=false;$('save').onclick=()=>d.save({filename:fname(),data:blob}).catch(()=>{$('hint').textContent='沒有存成功，請長按圖片或按右鍵儲存。'})}).catch(()=>{});
-else{$('save').hidden=false;$('save').onclick=()=>{const a=document.createElement('a');a.href=url;a.download=fname();document.body.append(a);a.click();a.remove()}}
+else{const down=()=>{const a=document.createElement('a');a.href=url;a.download=fname();document.body.append(a);a.click();a.remove()};
+  $('save').hidden=false;$('save').onclick=()=>IOS&&canSend()?navigator.share({files:[file()]}).catch(e=>{if(e.name!=='AbortError')down()}):down()}
 
 // ── 相機掃描：按下才載入，不拖慢一般使用 ──
 $('scan').onclick=async()=>{
